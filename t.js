@@ -1,0 +1,1 @@
+const fs=require('fs');const https=require('https');const key=fs.readFileSync('.env.local','utf8').match(/RIOT_API_KEY=(.*)/)[1].trim();https.get('https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/%EB%8C%80%EC%95%B5%EC%BD%A9/KR1',{headers:{'X-Riot-Token':key}},r= d='';r.on('data',c==c);r.on('end',()= 

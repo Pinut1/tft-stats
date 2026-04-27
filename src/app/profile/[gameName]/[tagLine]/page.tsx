@@ -32,6 +32,25 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'NOT_FOUND') notFound();
+    if (msg === 'RATE_LIMIT') {
+      return (
+        <div className="container" style={{ paddingTop: '80px', textAlign: 'center' }}>
+          <div style={{ fontSize: '40px', marginBottom: '16px' }}>⏳</div>
+          <h2 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '8px' }}>
+            API 요청 한도 초과
+          </h2>
+          <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>
+            잠시 후 다시 시도해주세요. (Riot 개발 키 분당 제한)
+          </p>
+          <a href={`/profile/${gameName}/${tagLine}`} style={{
+            padding: '10px 24px', background: 'var(--gold)', color: '#05050f',
+            borderRadius: '8px', fontWeight: 700, textDecoration: 'none',
+          }}>
+            새로고침
+          </a>
+        </div>
+      );
+    }
     throw err;
   }
 

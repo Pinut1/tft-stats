@@ -8,8 +8,9 @@ export const metadata: Metadata = {
   description: '챌린저 데이터 기반 현재 TFT 메타 분석 - 상위 특성, 유닛, 오그먼트 통계',
 };
 
-// 1시간마다 ISR 재검증 (fetch 레벨 캐시와 함께 동작)
-export const revalidate = 3600;
+// 빌드 타임에 API 쿼터를 소진하지 않도록 동적 렌더링
+// fetch 레벨 캐시(revalidate: 3600)로 실제 API 호출은 1시간에 1회만 발생
+export const dynamic = 'force-dynamic';
 
 // ──────────────────────────────
 //  데이터 패칭
