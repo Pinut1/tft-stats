@@ -90,7 +90,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     <div className="container" style={{ paddingTop: '40px', paddingBottom: '60px' }}>
 
       {/* 프로필 헤더 */}
-      <div style={{
+      <div className="profile-header" style={{
         display: 'flex',
         gap: '24px',
         alignItems: 'flex-start',
@@ -159,11 +159,11 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
         </div>
 
         {/* 최근 20게임 통계 */}
-        <div className="glass" style={{ padding: '16px 24px' }}>
+        <div className="glass profile-stats-box" style={{ padding: '16px 24px' }}>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '12px', fontWeight: 600 }}>
             최근 {summaries.length}게임
           </div>
-          <div style={{ display: 'flex', gap: '24px' }}>
+          <div className="profile-stats-inner" style={{ display: 'flex', gap: '24px' }}>
             <Stat label="평균 배치" value={avgPlacement} />
             <Stat label="TOP 4" value={`${top4}회`} color="var(--win)" />
             <Stat label="1위" value={`${wins}회`} color="#FFD700" />

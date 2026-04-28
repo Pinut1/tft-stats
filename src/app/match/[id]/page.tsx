@@ -139,14 +139,14 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
                 </div>
 
                 {/* 유닛 */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', flex: '2 1 280px' }}>
+                <div className="match-detail-units" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', flex: '2 1 280px' }}>
                   {units.map((unit, i) => (
                     <UnitIcon key={i} unit={unit} version={version} size={46} />
                   ))}
                 </div>
 
                 {/* 통계 */}
-                <div style={{
+                <div className="match-detail-stats" style={{
                   display: 'flex', flexDirection: 'column', gap: '4px',
                   textAlign: 'right', minWidth: '80px',
                 }}>

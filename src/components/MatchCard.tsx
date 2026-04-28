@@ -92,7 +92,7 @@ export default function MatchCard({ summary, version, gameName, tagLine, augment
           </div>
 
           {/* 유닛 */}
-          <div style={{
+          <div className="match-card-units" style={{
             display: 'flex',
             flexWrap: 'wrap',
             gap: '4px',

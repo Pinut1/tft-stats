@@ -75,7 +75,7 @@ export default function Navbar() {
         </div>
 
         {/* 검색 (소형) */}
-        <div style={{ marginLeft: 'auto', width: '300px' }}>
+        <div className="navbar-search" style={{ marginLeft: 'auto', width: '300px' }}>
           <SearchBar compact />
         </div>
       </div>

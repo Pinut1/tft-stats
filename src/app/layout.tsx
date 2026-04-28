@@ -28,7 +28,7 @@ export default function RootLayout({
         <main style={{ position: 'relative', zIndex: 1 }}>
           {children}
         </main>
-        <footer style={{
+        <footer className="site-footer" style={{
           textAlign: 'center',
           padding: '32px 20px',
           color: 'var(--text-muted)',

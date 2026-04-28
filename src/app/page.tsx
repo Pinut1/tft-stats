@@ -35,7 +35,7 @@ export default function HomePage() {
     <div style={{ minHeight: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column' }}>
 
       {/* 히어로 섹션 */}
-      <section style={{
+      <section className="hero-section" style={{
         flex: 1,
         display: 'flex',
         flexDirection: 'column',
@@ -88,7 +88,7 @@ export default function HomePage() {
           </span>
         </h1>
 
-        <p style={{
+        <p className="hero-desc" style={{
           fontSize: '16px',
           color: 'var(--text-muted)',
           marginBottom: '48px',

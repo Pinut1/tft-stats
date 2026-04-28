@@ -119,7 +119,8 @@ function Section({ title, subtitle, children }: {
 
 function TraitTable({ traits, totalGames }: { traits: TraitStat[]; totalGames: number }) {
   return (
-    <div className="glass" style={{ borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
+    <div className="table-scroll-wrap">
+    <div className="glass" style={{ borderRadius: 'var(--radius-md)', minWidth: '480px' }}>
       {/* 헤더 */}
       <div style={{
         display: 'grid',
@@ -179,6 +180,7 @@ function TraitTable({ traits, totalGames }: { traits: TraitStat[]; totalGames: n
         );
       })}
     </div>
+    </div>
   );
 }
 
@@ -202,7 +204,7 @@ function getTier(avgPlacement: number): keyof typeof TIER_LABELS {
 
 function CompGrid({ comps, version }: { comps: CompStat[]; version: string }) {
   return (
-    <div style={{
+    <div className="comp-grid" style={{
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
       gap: '12px',
@@ -340,7 +342,8 @@ function UnitGrid({ units, version }: { units: UnitStat[]; version: string }) {
 
 function AugmentTable({ augments, totalGames }: { augments: AugmentStat[]; totalGames: number }) {
   return (
-    <div className="glass" style={{ borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
+    <div className="table-scroll-wrap">
+    <div className="glass" style={{ borderRadius: 'var(--radius-md)', minWidth: '480px' }}>
       <div style={{
         display: 'grid',
         gridTemplateColumns: '1fr 80px 90px 80px 80px',
@@ -397,6 +400,7 @@ function AugmentTable({ augments, totalGames }: { augments: AugmentStat[]; total
           </div>
         );
       })}
+    </div>
     </div>
   );
 }

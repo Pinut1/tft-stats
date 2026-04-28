@@ -256,3 +256,80 @@ body::before {
 @media (max-width: 768px) {
   .container { padding: 0 16px; }
 }
+
+/* ──────────────────────────────
+   모바일 반응형
+────────────────────────────── */
+
+/* 테이블 가로 스크롤 래퍼 */
+.table-scroll-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--radius-md);
+}
+
+@media (max-width: 640px) {
+  /* 네비게이션 검색바 숨기기 */
+  .navbar-search { display: none !important; }
+
+  /* 히어로 섹션 패딩 축소 */
+  .hero-section {
+    padding-top: 48px !important;
+    padding-bottom: 36px !important;
+  }
+
+  /* 히어로 설명 텍스트 */
+  .hero-desc {
+    font-size: 14px !important;
+    margin-bottom: 32px !important;
+  }
+
+  /* 프로필 헤더 세로 쌓기 */
+  .profile-header {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  /* 프로필 통계 박스 전체 너비 */
+  .profile-stats-box {
+    width: 100%;
+  }
+
+  /* 통계 박스 내부 가로 균등 배치 */
+  .profile-stats-inner {
+    justify-content: space-around !important;
+  }
+
+  /* 매치 카드 유닛 줄 바꿈 */
+  .match-card-units {
+    flex: 1 1 100% !important;
+    order: 5;
+  }
+
+  /* 덱 그리드 1열 */
+  .comp-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* 매치 상세 유닛 줄 바꿈 */
+  .match-detail-units {
+    flex: 1 1 100% !important;
+    order: 4;
+  }
+
+  /* 매치 상세 통계 가로 나열 */
+  .match-detail-stats {
+    flex-direction: row !important;
+    gap: 16px !important;
+    min-width: unset !important;
+    text-align: left !important;
+    width: 100%;
+    order: 5;
+  }
+
+  /* 사이트 푸터 패딩 축소 */
+  .site-footer {
+    padding: 20px 16px !important;
+    margin-top: 48px !important;
+  }
+}
