@@ -40,17 +40,37 @@ async function riotGet<T>(url: string, revalidate = 3600): Promise<T | null> {
 //  파이프라인 단계
 // ──────────────────────────────
 
-async function getChallengerPuuids(limit = 15): Promise<string[]> {
-  const data = await riotGet<{
-    entries: { puuid?: string; leaguePoints: number }[];
-  }>(`https://${REGION}.api.riotgames.com/tft/league/v1/challenger?queue=RANKED_TFT`);
+async function getTopTierPuuids(): Promise<string[]> {
+  // 챌린저 / 그마 / 마스터: 리그 전체 목록 한 번에 가져옴
+  const [challenger, grandmaster, master] = await Promise.all([
+    riotGet<{ entries: { puuid?: string; leaguePoints: number }[] }>(
+      `https://${REGION}.api.riotgames.com/tft/league/v1/challenger?queue=RANKED_TFT`
+    ),
+    riotGet<{ entries: { puuid?: string; leaguePoints: number }[] }>(
+      `https://${REGION}.api.riotgames.com/tft/league/v1/grandmaster?queue=RANKED_TFT`
+    ),
+    riotGet<{ entries: { puuid?: string; leaguePoints: number }[] }>(
+      `https://${REGION}.api.riotgames.com/tft/league/v1/master?queue=RANKED_TFT`
+    ),
+  ]);
 
-  if (!data?.entries) return [];
-  return data.entries
-    .filter((e) => !!e.puuid)
-    .sort((a, b) => b.leaguePoints - a.leaguePoints)
-    .slice(0, limit)
-    .map((e) => e.puuid as string);
+  // 다이아 I 1페이지 (puuid 없음 → summonerId만 있어서 별도 변환 불필요, puuid 필드 있는 경우만 사용)
+  const diamond1 = await riotGet<{ puuid?: string; leaguePoints: number }[]>(
+    `https://${REGION}.api.riotgames.com/tft/league/v1/entries/DIAMOND/I?queue=RANKED_TFT&page=1`
+  );
+
+  const puuids = new Set<string>();
+
+  for (const league of [challenger, grandmaster, master]) {
+    for (const e of league?.entries ?? []) {
+      if (e.puuid) puuids.add(e.puuid);
+    }
+  }
+  for (const e of diamond1 ?? []) {
+    if (e.puuid) puuids.add(e.puuid);
+  }
+
+  return Array.from(puuids);
 }
 
 async function getMatchIds(puuids: string[], matchesPerPlayer = 8): Promise<string[]> {
@@ -98,11 +118,11 @@ export async function runMetaPipeline() {
   console.log('[Meta] 파이프라인 시작');
   const t0 = Date.now();
 
-  const puuids = await getChallengerPuuids(15);
-  console.log(`[Meta] PUUID ${puuids.length}개`);
+  const puuids = await getTopTierPuuids();
+  console.log(`[Meta] PUUID ${puuids.length}개 (챌린저+그마+마스터+다이아I)`);
   if (puuids.length === 0) return null;
 
-  const matchIds = (await getMatchIds(puuids, 8)).slice(0, 100);
+  const matchIds = (await getMatchIds(puuids, 3)).slice(0, 150);
   console.log(`[Meta] 매치 ID ${matchIds.length}개`);
   if (matchIds.length === 0) return null;
 
