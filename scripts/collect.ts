@@ -191,9 +191,9 @@ async function fetchAndStoreMatches(matchIds: string[]): Promise<RiotMatch[]> {
       puuid: p.puuid,
       placement: p.placement,
       level: p.level,
-      traits: p.traits,
-      units: p.units,
-      augments: p.augments,
+      traits: p.traits ?? [],
+      units: p.units ?? [],
+      augments: p.augments ?? [],
       game_datetime: m.info.game_datetime,
       patch_version: m.info.game_version?.split(' ')[0] ?? null,
     }))
