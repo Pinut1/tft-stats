@@ -1,3 +1,4 @@
+import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 
 // Next.js 서버 컴포넌트에서 읽기용 (anon key)
