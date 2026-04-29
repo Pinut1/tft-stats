@@ -1,13 +1,3 @@
-/**
- * 메타 통계 집계 라이브러리
- *
- * 여러 매치 데이터를 받아서 특성/유닛/오그먼트/덱 통계를 계산합니다.
- *
- * 학습 포인트:
- * - Map<key, 누적데이터> 패턴으로 O(n) 집계
- * - 덱(Comp) 식별: 최고 티어 특성 조합을 "지문"으로 사용
- */
-
 import type { TFTMatch } from '@/types/tft';
 
 // ──────────────────────────────
@@ -47,20 +37,18 @@ export interface CompUnit {
   characterId: string;
   name: string;
   rarity: number;
-  count: number;  // 이 덱에서 등장한 횟수
-  itemNames: string[]; // 자주 쓰이는 아이템 Top 3
+  count: number;
+  itemNames: string[];
 }
 
 export interface CompStat {
-  compKey: string;           // "Trait1+Trait2" 식별자
-  displayName: string;       // 사람이 읽을 수 있는 이름
-  primaryTrait: string;      // 주요 특성 (raw 이름)
-  secondaryTrait?: string;   // 부 특성 (raw 이름, 선택)
+  compKey: string;
+  displayName: string;
   gamesPlayed: number;
   avgPlacement: number;
   top4Rate: number;
   top1Rate: number;
-  coreUnits: CompUnit[];     // 이 덱의 핵심 유닛 (최대 8개)
+  coreUnits: CompUnit[];
 }
 
 export interface MetaStats {
@@ -90,49 +78,146 @@ function cleanAugmentName(raw: string): string {
     .replace(/(\d+)$/, (n) => ['', ' I', ' II', ' III'][parseInt(n)] ?? n);
 }
 
+function cleanUnitName(id: string): string {
+  return id.replace(/^TFT\d+_/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+}
+
+// ──────────────────────────────
+//  유닛 기반 클러스터링
+// ──────────────────────────────
+
+interface PlayerEntry {
+  unitSet: Set<string>;
+  units: { character_id: string; name: string; rarity: number; itemNames: string[] }[];
+  placement: number;
+}
+
+// Jaccard 유사도: 두 유닛 집합의 겹침 비율
+function jaccard(a: Set<string>, b: Set<string>): number {
+  let intersection = 0;
+  for (const id of a) if (b.has(id)) intersection++;
+  const union = a.size + b.size - intersection;
+  return union === 0 ? 0 : intersection / union;
+}
+
+const CLUSTER_THRESHOLD = 0.42;
+
 /**
- * 참가자의 덱 지문 생성
- *
- * 학습 포인트 - 덱 식별 알고리즘:
- * 1. style >= 2 (실버 이상) 특성만 후보
- * 2. style 내림차순 → num_units 내림차순 정렬
- * 3. 상위 1~2개 특성으로 "지문" 생성
- * 4. 같은 지문 = 같은 덱으로 간주
+ * 그리디 클러스터링:
+ * - 각 플레이어를 가장 유사한 기존 클러스터에 배정
+ * - 유사도가 threshold 미만이면 새 클러스터 생성
+ * - 클러스터 centroid는 멤버의 40% 이상이 쓴 유닛으로 갱신
  */
-function getCompFingerprint(
-  traits: { name: string; style: number; num_units: number }[],
-  resolveName: (id: string) => string = cleanTraitName
-): {
-  key: string;
-  primary: string;
-  secondary?: string;
-  displayName: string;
-} | null {
-  // style 3+ (골드 이상) 특성만 사용
-  const active = traits
-    .filter((t) => t.style >= 3)
-    .sort((a, b) => b.style - a.style || b.num_units - a.num_units);
+function clusterPlayers(entries: PlayerEntry[]): PlayerEntry[][] {
+  // 상위권(1~4등) 게임을 먼저 처리해 클러스터가 강한 덱 중심으로 형성되게 함
+  const sorted = [...entries].sort((a, b) => a.placement - b.placement);
 
-  if (active.length === 0) return null;
+  const clusters: PlayerEntry[][] = [];
+  const centroids: Set<string>[] = [];
 
-  const primary = active[0];
-  const secondary = active[1];
+  for (const entry of sorted) {
+    let bestIdx = -1;
+    let bestSim = CLUSTER_THRESHOLD;
 
-  const useSecondary = secondary && secondary.style >= 3;
+    for (let i = 0; i < centroids.length; i++) {
+      const sim = jaccard(entry.unitSet, centroids[i]);
+      if (sim > bestSim) { bestSim = sim; bestIdx = i; }
+    }
 
-  const key = useSecondary
-    ? [primary.name, secondary.name].sort().join('+')
-    : primary.name;
+    if (bestIdx === -1) {
+      clusters.push([entry]);
+      centroids.push(new Set(entry.unitSet));
+    } else {
+      clusters[bestIdx].push(entry);
+      // centroid 갱신: 클러스터 내 40% 이상 등장한 유닛만 유지
+      const freq = new Map<string, number>();
+      for (const p of clusters[bestIdx]) {
+        for (const u of p.unitSet) freq.set(u, (freq.get(u) || 0) + 1);
+      }
+      const minFreq = clusters[bestIdx].length * 0.4;
+      const newCentroid = new Set<string>(
+        [...freq.entries()].filter(([, f]) => f >= minFreq).map(([u]) => u)
+      );
+      if (newCentroid.size >= 3) centroids[bestIdx] = newCentroid;
+    }
+  }
 
-  const displayName = useSecondary
-    ? `${resolveName(primary.name)} + ${resolveName(secondary.name)}`
-    : resolveName(primary.name);
+  return clusters;
+}
+
+/** 클러스터를 CompStat으로 변환 */
+function clusterToComp(cluster: PlayerEntry[]): CompStat {
+  let placementSum = 0;
+  let top4 = 0;
+  let top1 = 0;
+
+  // 유닛별 등장 횟수 및 아이템
+  const unitFreq = new Map<string, {
+    name: string; rarity: number; count: number; itemCounts: Map<string, number>;
+  }>();
+
+  for (const entry of cluster) {
+    const pl = entry.placement;
+    placementSum += pl;
+    if (pl <= 4) top4++;
+    if (pl === 1) top1++;
+
+    for (const u of entry.units) {
+      if (!u.character_id) continue;
+      let uc = unitFreq.get(u.character_id);
+      if (!uc) {
+        uc = { name: u.name || cleanUnitName(u.character_id), rarity: u.rarity, count: 0, itemCounts: new Map() };
+        unitFreq.set(u.character_id, uc);
+      }
+      uc.count++;
+      for (const item of (u.itemNames ?? [])) {
+        uc.itemCounts.set(item, (uc.itemCounts.get(item) || 0) + 1);
+      }
+    }
+  }
+
+  const count = cluster.length;
+
+  // 핵심 유닛: 등장 빈도 상위 8개
+  const coreUnits: CompUnit[] = Array.from(unitFreq.entries())
+    .map(([cid, u]) => ({
+      characterId: cid,
+      name: u.name,
+      rarity: u.rarity,
+      count: u.count,
+      itemNames: Array.from(u.itemCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([item]) => item),
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 8);
+
+  // 덱 이름: 고비용 유닛 우선, 등장 빈도 상위 3개
+  const nameUnits = Array.from(unitFreq.values())
+    .filter(u => u.count >= count * 0.4)  // 40% 이상 등장한 유닛만
+    .sort((a, b) => b.rarity - a.rarity || b.count - a.count)
+    .slice(0, 3);
+
+  const displayName = nameUnits.length > 0
+    ? nameUnits.map(u => u.name).join(' + ')
+    : coreUnits.slice(0, 2).map(u => u.name).join(' + ') || 'Unknown';
+
+  // compKey: 핵심 유닛 ID를 정렬해서 고유 식별자 생성
+  const compKey = coreUnits
+    .slice(0, 4)
+    .map(u => u.characterId)
+    .sort()
+    .join('|');
 
   return {
-    key,
-    primary: primary.name,
-    secondary: useSecondary ? secondary?.name : undefined,
+    compKey,
     displayName,
+    gamesPlayed: count,
+    avgPlacement: +(placementSum / count).toFixed(2),
+    top4Rate: +(top4 / count).toFixed(3),
+    top1Rate: +(top1 / count).toFixed(3),
+    coreUnits,
   };
 }
 
@@ -149,6 +234,7 @@ export function aggregateMetaStats(
 ): MetaStats {
   const resolveTraitName = (id: string) => nameMaps.traits?.get(id) ?? cleanTraitName(id);
   const resolveAugmentName = (id: string) => nameMaps.augments?.get(id) ?? cleanAugmentName(id);
+
   const traitMap = new Map<string, {
     displayName: string; count: number; placementSum: number; top4: number; top1: number;
   }>();
@@ -162,17 +248,8 @@ export function aggregateMetaStats(
     displayName: string; count: number; placementSum: number; top4: number; top1: number;
   }>();
 
-  // 덱(Comp): compKey → 누적 데이터 + 유닛 카운트
-  const compMap = new Map<string, {
-    displayName: string;
-    primary: string;
-    secondary?: string;
-    count: number;
-    placementSum: number;
-    top4: number;
-    top1: number;
-    unitCounts: Map<string, { name: string; rarity: number; count: number; itemCounts: Map<string, number> }>;
-  }>();
+  // 클러스터링용 플레이어 목록
+  const playerEntries: PlayerEntry[] = [];
 
   let totalGames = 0;
   let totalParticipants = 0;
@@ -216,7 +293,7 @@ export function aggregateMetaStats(
           existing.itemSum += items;
         } else {
           unitMap.set(unit.character_id, {
-            name: unit.name || unit.character_id,
+            name: unit.name || cleanUnitName(unit.character_id),
             rarity: unit.rarity, count: 1, placementSum: pl,
             top4: isTop4 ? 1 : 0, top1: isTop1 ? 1 : 0, itemSum: items,
           });
@@ -239,50 +316,21 @@ export function aggregateMetaStats(
         }
       }
 
-      // ── 덱(Comp) 집계 ──
-      const fingerprint = getCompFingerprint(p.traits ?? [], resolveTraitName);
-      if (fingerprint) {
-        const existing = compMap.get(fingerprint.key);
-        if (existing) {
-          existing.count++; existing.placementSum += pl;
-          if (isTop4) existing.top4++;
-          if (isTop1) existing.top1++;
-          // 이 덱에서 사용된 유닛 카운트 및 아이템
-          for (const unit of (p.units ?? [])) {
-            if (!unit.character_id) continue;
-            let uc = existing.unitCounts.get(unit.character_id);
-            if (!uc) {
-              uc = { name: unit.name || unit.character_id, rarity: unit.rarity, count: 0, itemCounts: new Map() };
-              existing.unitCounts.set(unit.character_id, uc);
-            }
-            uc.count++;
-            for (const item of (unit.itemNames ?? [])) {
-              if (item.startsWith('TFT_Item_')) { // 기본 아이템 필터링 (필요시)
-                uc.itemCounts.set(item, (uc.itemCounts.get(item) || 0) + 1);
-              } else {
-                uc.itemCounts.set(item, (uc.itemCounts.get(item) || 0) + 1);
-              }
-            }
-          }
-        } else {
-          const unitCounts = new Map<string, { name: string; rarity: number; count: number; itemCounts: Map<string, number> }>();
-          for (const unit of (p.units ?? [])) {
-            if (!unit.character_id) continue;
-            const uc = { name: unit.name || unit.character_id, rarity: unit.rarity, count: 1, itemCounts: new Map() };
-            for (const item of (unit.itemNames ?? [])) {
-              uc.itemCounts.set(item, 1);
-            }
-            unitCounts.set(unit.character_id, uc);
-          }
-          compMap.set(fingerprint.key, {
-            displayName: fingerprint.displayName,
-            primary: fingerprint.primary,
-            secondary: fingerprint.secondary,
-            count: 1, placementSum: pl,
-            top4: isTop4 ? 1 : 0, top1: isTop1 ? 1 : 0,
-            unitCounts,
-          });
-        }
+      // ── 덱 클러스터링용 엔트리 수집 ──
+      const unitSet = new Set(
+        (p.units ?? []).map(u => u.character_id).filter(Boolean)
+      );
+      if (unitSet.size >= 4) {
+        playerEntries.push({
+          unitSet,
+          units: (p.units ?? []).map(u => ({
+            character_id: u.character_id,
+            name: u.name || cleanUnitName(u.character_id),
+            rarity: u.rarity,
+            itemNames: u.itemNames ?? [],
+          })),
+          placement: pl,
+        });
       }
     }
   }
@@ -325,32 +373,14 @@ export function aggregateMetaStats(
     }))
     .sort((a, b) => a.avgPlacement - b.avgPlacement);
 
-  // 덱: 최소 샘플 3개 이상, 평균 배치 오름차순
-  const comps: CompStat[] = Array.from(compMap.entries())
-    .filter(([, v]) => v.count >= 3)
-    .map(([key, v]) => ({
-      compKey: key,
-      displayName: v.displayName,
-      primaryTrait: v.primary,
-      secondaryTrait: v.secondary,
-      gamesPlayed: v.count,
-      avgPlacement: +(v.placementSum / v.count).toFixed(2),
-      top4Rate: +(v.top4 / v.count).toFixed(3),
-      top1Rate: +(v.top1 / v.count).toFixed(3),
-      // 등장 빈도 상위 8유닛
-      coreUnits: Array.from(v.unitCounts.entries())
-        .map(([cid, u]) => {
-          const topItems = Array.from(u.itemCounts.entries())
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 3)
-            .map(i => i[0]);
-          return { characterId: cid, name: u.name, rarity: u.rarity, count: u.count, itemNames: topItems };
-        })
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 8),
-    }))
+  // ── 유닛 기반 클러스터링 → 덱 통계 ──
+  const clusters = clusterPlayers(playerEntries);
+
+  const comps: CompStat[] = clusters
+    .filter(c => c.length >= 3)
+    .map(clusterToComp)
     .sort((a, b) => a.avgPlacement - b.avgPlacement)
-    .slice(0, 20); // 상위 20덱만
+    .slice(0, 20);
 
   return {
     totalGames, totalParticipants,
