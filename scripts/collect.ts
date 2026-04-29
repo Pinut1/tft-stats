@@ -104,29 +104,21 @@ async function getNameMaps() {
 // ──────────────────────────────
 
 async function getTopTierPuuids(): Promise<string[]> {
-  console.log('  챌린저/그마/마스터/다이아I PUUID 수집 중...');
+  console.log('  챌린저/그마 PUUID 수집 중...');
 
-  const [challenger, grandmaster, master] = await Promise.all([
+  const [challenger, grandmaster] = await Promise.all([
     riotGet<{ entries: { puuid?: string }[] }>(
       `https://${REGION}.api.riotgames.com/tft/league/v1/challenger?queue=RANKED_TFT`
     ),
     riotGet<{ entries: { puuid?: string }[] }>(
       `https://${REGION}.api.riotgames.com/tft/league/v1/grandmaster?queue=RANKED_TFT`
     ),
-    riotGet<{ entries: { puuid?: string }[] }>(
-      `https://${REGION}.api.riotgames.com/tft/league/v1/master?queue=RANKED_TFT`
-    ),
   ]);
 
-  const diamond1 = await riotGet<{ puuid?: string }[]>(
-    `https://${REGION}.api.riotgames.com/tft/league/v1/entries/DIAMOND/I?queue=RANKED_TFT&page=1`
-  );
-
   const puuids = new Set<string>();
-  for (const league of [challenger, grandmaster, master]) {
+  for (const league of [challenger, grandmaster]) {
     for (const e of league?.entries ?? []) if (e.puuid) puuids.add(e.puuid);
   }
-  for (const e of diamond1 ?? []) if (e.puuid) puuids.add(e.puuid);
 
   console.log(`  → ${puuids.size}명`);
   return Array.from(puuids);

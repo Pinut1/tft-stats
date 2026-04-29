@@ -50,7 +50,7 @@ export default async function MetaPage() {
           fontSize: '12px', color: 'var(--gold)', fontWeight: 600,
           marginBottom: '16px',
         }}>
-          ✦ 챌린저 기반 실시간 메타
+          ✦ 챌린저/그랜드마스터 기반 메타
         </div>
         <h1 style={{ fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}>
           메타 분석
