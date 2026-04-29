@@ -21,6 +21,16 @@ jobs:
       - name: 의존성 설치
         run: npm ci
 
+      - name: 환경변수 확인
+        run: |
+          [ -z "$SUPABASE_URL" ]         && echo "❌ SUPABASE_URL 없음"         || echo "✅ SUPABASE_URL 있음"
+          [ -z "$SUPABASE_SERVICE_KEY" ] && echo "❌ SUPABASE_SERVICE_KEY 없음" || echo "✅ SUPABASE_SERVICE_KEY 있음"
+          [ -z "$RIOT_API_KEY" ]         && echo "❌ RIOT_API_KEY 없음"         || echo "✅ RIOT_API_KEY 있음"
+        env:
+          RIOT_API_KEY:         ${{ secrets.RIOT_API_KEY }}
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+
       - name: 데이터 수집 및 집계
         run: npx tsx scripts/collect.ts
         env:
