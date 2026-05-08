@@ -53,7 +53,7 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
   const version = versions[0];
   const augments = Object.fromEntries(augNameMap);
 
-  const participants: TFTParticipant[] = [...match.info.participants].sort((a, b) => a.placement - b.placement);
+  const participants: TFTParticipant[] = [...(match.info.participants ?? [])].sort((a, b) => a.placement - b.placement);
   const me = gameName ? participants.find((p) => p.riotIdGameName === gameName) : null;
   const others = me ? participants.filter((p) => p !== me) : participants;
 
@@ -105,12 +105,12 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 18, fontWeight: 700 }}>{me.riotIdGameName}</div>
             <span className="tft-chip">Lv.{me.level}</span>
-            {me.traits.filter(t => t.style > 0).slice(0, 4).map((t, i) => (
+            {(me.traits ?? []).filter(t => t.style > 0).slice(0, 4).map((t, i) => (
               <span key={i} className="tft-chip">{t.name.replace(/^TFT\d+_/, '')} {t.num_units}</span>
             ))}
             <div style={{ flex: 1 }} />
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              {me.augments.map((aug, i) => (
+              {(me.augments ?? []).map((aug, i) => (
                 <span key={i} style={{ fontSize: 11, padding: '4px 10px', borderRadius: 4, border: '1px solid rgba(194,240,76,0.25)', color: 'var(--accent)', background: 'var(--accent-soft)' }}>
                   {augments[aug] ?? aug.replace(/^TFT\d+_Augment_/, '').replace(/([a-z])([A-Z])/g, '$1 $2')}
                 </span>
@@ -118,7 +118,7 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {me.units.sort((a, b) => b.tier - a.tier || b.rarity - a.rarity).map((u, i) => (
+            {[...(me.units ?? [])].sort((a, b) => b.tier - a.tier || b.rarity - a.rarity).map((u, i) => (
               <UnitIcon key={i} unit={u} version={version} size={56} />
             ))}
           </div>
@@ -153,12 +153,12 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
               <div className="tft-mono" style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2 }}>Lv.{pa.level}</div>
             </div>
             <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center' }}>
-              {pa.units.sort((a, b) => b.tier - a.tier || b.rarity - a.rarity).slice(0, 8).map((u, j) => (
+              {[...(pa.units ?? [])].sort((a, b) => b.tier - a.tier || b.rarity - a.rarity).slice(0, 8).map((u, j) => (
                 <UnitIcon key={j} unit={u} version={version} size={30} />
               ))}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-              {pa.augments.slice(0, 3).map((aug, j) => (
+              {(pa.augments ?? []).slice(0, 3).map((aug, j) => (
                 <span key={j} style={{ fontSize: 9, padding: '2px 5px', borderRadius: 3, background: 'rgba(124,79,196,0.10)', color: '#a97fe0', border: '1px solid rgba(124,79,196,0.2)' }}>
                   {(augments[aug] ?? aug.replace(/^TFT\d+_Augment_/, '')).slice(0, 12)}
                 </span>
