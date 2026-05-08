@@ -2,13 +2,13 @@ name: TFT 메타 데이터 수집
 
 on:
   schedule:
-    - cron: '0 * * * *'   # 매시 정각
+    - cron: '0 */2 * * *'  # 2시간마다
   workflow_dispatch:        # 수동 실행 가능
 
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v4
