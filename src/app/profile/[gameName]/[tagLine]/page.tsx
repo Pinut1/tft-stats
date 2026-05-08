@@ -86,7 +86,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
       {/* 프로필 헤더 strip */}
       <div style={{ borderBottom: '1px solid var(--border)', padding: '40px 0 0' }}>
         <div className="container">
-          <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: 24, alignItems: 'center', marginBottom: 32 }}>
+          <div className="profile-header-grid" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: 24, alignItems: 'center', marginBottom: 32 }}>
             <Image
               src={profileIconUrl}
               alt="프로필 아이콘"
@@ -98,13 +98,13 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
               <div className="tft-mono" style={{ fontSize: 11, color: 'var(--text-3)', letterSpacing: '0.08em', marginBottom: 6 }}>
                 SUMMONER · KR · LV.{summoner?.summonerLevel ?? '?'}
               </div>
-              <h1 style={{ fontSize: 42, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1, marginBottom: 10 }}>
+              <h1 style={{ fontSize: 'clamp(24px, 5vw, 42px)', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: 10 }}>
                 {account.gameName}
-                <span style={{ color: 'var(--text-3)', fontWeight: 500, marginLeft: 10, fontSize: 22 }}>#{account.tagLine}</span>
+                <span style={{ color: 'var(--text-3)', fontWeight: 500, marginLeft: 8, fontSize: 'clamp(14px, 3vw, 22px)' }}>#{account.tagLine}</span>
               </h1>
               {league ? <RankInline league={league} /> : <span style={{ color: 'var(--text-3)', fontSize: 13 }}>Unranked</span>}
             </div>
-            <a href={`/profile/${gameName}/${tagLine}`} className="tft-btn" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <a href={`/profile/${gameName}/${tagLine}`} className="tft-btn profile-header-refresh" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <RefreshCw size={14} /> 새로고침
             </a>
           </div>

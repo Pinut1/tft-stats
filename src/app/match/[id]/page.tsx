@@ -136,28 +136,28 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
             className="match-participant-row"
             style={{
               display: 'grid',
-              gridTemplateColumns: '48px 200px 1fr 140px',
-              gap: 14,
+              gridTemplateColumns: '48px minmax(0, 180px) 1fr 120px',
+              gap: 12,
               alignItems: 'center',
-              padding: '14px 16px',
+              padding: '12px 16px',
               borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none',
               transition: 'background 120ms',
             }}
           >
-            <span className="tft-place" data-p={pa.placement} style={{ fontSize: 24, textAlign: 'center' }}>{pa.placement}</span>
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
+            <span className="tft-place" data-p={pa.placement} style={{ fontSize: 22, textAlign: 'center' }}>{pa.placement}</span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {pa.riotIdGameName ?? '???'}
                 <span style={{ color: 'var(--text-3)', fontWeight: 400 }}>#{pa.riotIdTagline ?? ''}</span>
               </div>
               <div className="tft-mono" style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2 }}>Lv.{pa.level}</div>
             </div>
-            <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="match-participant-units" style={{ display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center' }}>
               {[...(pa.units ?? [])].sort((a, b) => b.tier - a.tier || b.rarity - a.rarity).slice(0, 8).map((u, j) => (
-                <UnitIcon key={j} unit={u} version={version} size={30} />
+                <UnitIcon key={j} unit={u} version={version} size={28} />
               ))}
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+            <div className="match-participant-augs" style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
               {(pa.augments ?? []).slice(0, 3).map((aug, j) => (
                 <span key={j} style={{ fontSize: 9, padding: '2px 5px', borderRadius: 3, background: 'rgba(124,79,196,0.10)', color: '#a97fe0', border: '1px solid rgba(124,79,196,0.2)' }}>
                   {(augments[aug] ?? aug.replace(/^TFT\d+_Augment_/, '')).slice(0, 12)}

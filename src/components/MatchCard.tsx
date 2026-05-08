@@ -32,14 +32,7 @@ export default function MatchCard({ summary, version, gameName, tagLine, augment
       href={`/match/${matchId}?gameName=${encodeURIComponent(gameName)}&tagLine=${encodeURIComponent(tagLine)}`}
       style={{ textDecoration: 'none', display: 'block' }}
     >
-      <div className="tft-card" style={{
-        padding: '14px 16px',
-        display: 'grid',
-        gridTemplateColumns: '56px 1fr auto 110px',
-        gap: 16,
-        alignItems: 'center',
-        cursor: 'pointer',
-      }}>
+      <div className="tft-card match-card-grid" style={{ padding: '14px 16px', cursor: 'pointer' }}>
 
         {/* 배치 + 레벨 */}
         <div style={{ textAlign: 'center' }}>
@@ -50,7 +43,7 @@ export default function MatchCard({ summary, version, gameName, tagLine, augment
         </div>
 
         {/* 특성 + 오그먼트 */}
-        <div>
+        <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
             {traits.map((t, i) => (
               <span key={i} className="tft-chip" style={i === 0 ? { color: 'var(--accent-text)', borderColor: 'var(--accent-soft)' } : {}}>
@@ -70,8 +63,8 @@ export default function MatchCard({ summary, version, gameName, tagLine, augment
           </div>
         </div>
 
-        {/* 유닛 */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', maxWidth: 380 }}>
+        {/* 유닛 (모바일에서는 grid-column: 1/-1로 전체 행 차지) */}
+        <div className="match-card-units">
           {units.slice(0, 8).map((unit, i) => (
             <UnitIcon key={i} unit={unit} version={version} size={36} />
           ))}
