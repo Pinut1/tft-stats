@@ -255,6 +255,9 @@ body {
   vertical-align: 1px;
 }
 
+/* Match detail participant row hover */
+.match-participant-row:hover { background: var(--bg-hover); }
+
 /* Utility */
 .tft-row { display: flex; align-items: center; gap: 8px; }
 .tft-col { display: flex; flex-direction: column; gap: 8px; }

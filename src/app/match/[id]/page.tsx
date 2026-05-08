@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { getMatchById } from '@/lib/riot-api';
@@ -20,8 +19,31 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
   const { gameName, tagLine } = await searchParams;
 
   let match;
-  try { match = await getMatchById(id, 'asia'); }
-  catch { notFound(); }
+  let errorMsg: string | null = null;
+
+  try {
+    match = await getMatchById(id, 'asia');
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'UNKNOWN';
+    if (msg === 'NOT_FOUND') errorMsg = '매치를 찾을 수 없습니다.';
+    else if (msg === 'RATE_LIMIT') errorMsg = 'API 요청 한도 초과. 잠시 후 다시 시도해주세요.';
+    else errorMsg = `오류가 발생했습니다. (${msg})`;
+  }
+
+  if (errorMsg || !match) {
+    return (
+      <div className="container" style={{ paddingTop: 80, textAlign: 'center' }}>
+        <div style={{ fontSize: 32, marginBottom: 16 }}>⚠️</div>
+        <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>{errorMsg ?? '알 수 없는 오류'}</h2>
+        {gameName && tagLine && (
+          <Link href={`/profile/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`}
+            className="tft-btn" style={{ display: 'inline-flex', textDecoration: 'none', marginTop: 20 }}>
+            ← 전적으로 돌아가기
+          </Link>
+        )}
+      </div>
+    );
+  }
 
   const [versionsRes, augNameMap] = await Promise.all([
     fetch('https://ddragon.leagueoflegends.com/api/versions.json', { next: { revalidate: 3600 } }),
@@ -33,7 +55,7 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
 
   const participants: TFTParticipant[] = [...match.info.participants].sort((a, b) => a.placement - b.placement);
   const me = gameName ? participants.find((p) => p.riotIdGameName === gameName) : null;
-  const others = me ? participants.filter((p) => p !== me) : participants.slice(1);
+  const others = me ? participants.filter((p) => p !== me) : participants;
 
   const QUEUE_LABELS: Record<number, string> = { 1100: '랭크', 1090: '일반', 1130: '하이퍼롤', 1160: '더블업' };
   const queueLabel = QUEUE_LABELS[match.info.queue_id] ?? '게임';
@@ -44,7 +66,8 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
       <div className="tft-mono" style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
         {gameName && tagLine && (
           <>
-            <Link href={`/profile/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`} className="tft-link" style={{ color: 'var(--text-3)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <Link href={`/profile/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`}
+              className="tft-link" style={{ color: 'var(--text-3)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <ChevronLeft size={12} />{gameName}#{tagLine}
             </Link>
             <span>›</span>
@@ -67,7 +90,7 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
           <div style={{ display: 'flex', gap: 24, padding: '16px 24px', border: '1px solid var(--border-strong)', borderRadius: 8 }}>
             <div style={{ textAlign: 'center' }}>
               <div className="tft-h3" style={{ marginBottom: 4 }}>RESULT</div>
-              <span className="tft-place tft-tabular" data-p={me.placement} style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>
+              <span className="tft-place" data-p={me.placement} style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>
                 {me.placement}<span style={{ fontSize: 14, color: 'var(--text-3)' }}>위</span>
               </span>
             </div>
@@ -102,24 +125,24 @@ export default async function MatchPage({ params, searchParams }: MatchPageProps
         </div>
       )}
 
-      {/* 다른 플레이어 */}
+      {/* 플레이어 목록 */}
       <div className="tft-h3" style={{ marginBottom: 12 }}>
         {me ? `다른 플레이어 (${others.length})` : `전체 플레이어 (${participants.length})`}
       </div>
 
       <div className="tft-card" style={{ padding: 0, overflow: 'hidden' }}>
         {(me ? others : participants).map((pa, i, arr) => (
-          <div key={pa.puuid} style={{
-            display: 'grid',
-            gridTemplateColumns: '48px 200px 1fr 140px',
-            gap: 14,
-            alignItems: 'center',
-            padding: '14px 16px',
-            borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none',
-            transition: 'background 120ms',
-          }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = 'var(--bg-hover)'; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = 'transparent'; }}
+          <div key={pa.puuid}
+            className="match-participant-row"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '48px 200px 1fr 140px',
+              gap: 14,
+              alignItems: 'center',
+              padding: '14px 16px',
+              borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none',
+              transition: 'background 120ms',
+            }}
           >
             <span className="tft-place" data-p={pa.placement} style={{ fontSize: 24, textAlign: 'center' }}>{pa.placement}</span>
             <div>
