@@ -1,174 +1,149 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Image from 'next/image';
 import Link from 'next/link';
+import { ChevronLeft } from 'lucide-react';
 import { getMatchById } from '@/lib/riot-api';
-import { formatAugmentName, getAugmentNameMap } from '@/lib/ddragon';
+import { getAugmentNameMap } from '@/lib/ddragon';
 import { formatTimeAgo, formatGameLength } from '@/lib/utils';
 import UnitIcon from '@/components/UnitIcon';
-import TraitBadge from '@/components/TraitBadge';
 import type { TFTParticipant } from '@/types/tft';
-import { ArrowLeft } from 'lucide-react';
+
+export const metadata: Metadata = { title: '매치 상세' };
 
 interface MatchPageProps {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ gameName?: string; tagLine?: string }>;
 }
 
-export const metadata: Metadata = {
-  title: '매치 상세',
-};
-
-const PLACEMENT_COLORS: Record<number, string> = {
-  1: '#FFD700', 2: '#C0C0C0', 3: '#CD7F32', 4: '#7dd87d',
-};
-
 export default async function MatchPage({ params, searchParams }: MatchPageProps) {
   const { id } = await params;
   const { gameName, tagLine } = await searchParams;
 
   let match;
-  try {
-    match = await getMatchById(id, 'asia');
-  } catch {
-    notFound();
-  }
+  try { match = await getMatchById(id, 'asia'); }
+  catch { notFound(); }
 
-  const [res, augNameMap] = await Promise.all([
+  const [versionsRes, augNameMap] = await Promise.all([
     fetch('https://ddragon.leagueoflegends.com/api/versions.json', { next: { revalidate: 3600 } }),
     getAugmentNameMap(),
   ]);
-  const versions: string[] = await res.json();
+  const versions: string[] = await versionsRes.json();
   const version = versions[0];
+  const augments = Object.fromEntries(augNameMap);
 
-  const participants = [...match.info.participants].sort(
-    (a, b) => a.placement - b.placement
-  );
+  const participants: TFTParticipant[] = [...match.info.participants].sort((a, b) => a.placement - b.placement);
+  const me = gameName ? participants.find((p) => p.riotIdGameName === gameName) : null;
+  const others = me ? participants.filter((p) => p !== me) : participants.slice(1);
 
-  const gameDate = formatTimeAgo(match.info.game_datetime);
-  const gameLen = formatGameLength(match.info.game_length);
+  const QUEUE_LABELS: Record<number, string> = { 1100: '랭크', 1090: '일반', 1130: '하이퍼롤', 1160: '더블업' };
+  const queueLabel = QUEUE_LABELS[match.info.queue_id] ?? '게임';
 
   return (
-    <div className="container" style={{ paddingTop: '32px', paddingBottom: '60px' }}>
+    <div className="container" style={{ paddingTop: 40, paddingBottom: 60 }}>
+      {/* 브레드크럼 */}
+      <div className="tft-mono" style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+        {gameName && tagLine && (
+          <>
+            <Link href={`/profile/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`} className="tft-link" style={{ color: 'var(--text-3)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <ChevronLeft size={12} />{gameName}#{tagLine}
+            </Link>
+            <span>›</span>
+          </>
+        )}
+        <span style={{ color: 'var(--text-2)' }}>match/{id.split('_')[1] ?? id}</span>
+      </div>
 
-      {/* 뒤로가기 */}
-      {gameName && tagLine && (
-        <Link
-          href={`/profile/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: '6px',
-            color: 'var(--text-muted)', textDecoration: 'none',
-            fontSize: '13px', marginBottom: '24px',
-            transition: 'color 0.2s',
-          }}
-        >
-          <ArrowLeft size={14} />
-          {gameName}#{tagLine} 전적으로 돌아가기
-        </Link>
+      {/* 헤더 */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 24, marginBottom: 36, alignItems: 'flex-end' }}>
+        <div>
+          <h1 style={{ fontSize: 36, fontWeight: 800, letterSpacing: '-0.03em', margin: '0 0 8px' }}>
+            {queueLabel} 게임 <span style={{ color: 'var(--text-3)' }}>· {formatGameLength(match.info.game_length)}</span>
+          </h1>
+          <div className="tft-mono" style={{ fontSize: 11, color: 'var(--text-3)', letterSpacing: '0.06em' }}>
+            {id} · SET {match.info.tft_set_number} · {formatTimeAgo(match.info.game_datetime).toUpperCase()}
+          </div>
+        </div>
+        {me && (
+          <div style={{ display: 'flex', gap: 24, padding: '16px 24px', border: '1px solid var(--border-strong)', borderRadius: 8 }}>
+            <div style={{ textAlign: 'center' }}>
+              <div className="tft-h3" style={{ marginBottom: 4 }}>RESULT</div>
+              <span className="tft-place tft-tabular" data-p={me.placement} style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>
+                {me.placement}<span style={{ fontSize: 14, color: 'var(--text-3)' }}>위</span>
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 내 보드 강조 */}
+      {me && (
+        <div style={{ padding: '24px 28px', background: 'var(--bg-elev-2)', border: '1px solid var(--border-strong)', borderRadius: 12, marginBottom: 24 }}>
+          <div className="tft-mono" style={{ fontSize: 11, color: 'var(--accent)', letterSpacing: '0.08em', marginBottom: 10 }}>★ 내 보드</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 18, fontWeight: 700 }}>{me.riotIdGameName}</div>
+            <span className="tft-chip">Lv.{me.level}</span>
+            {me.traits.filter(t => t.style > 0).slice(0, 4).map((t, i) => (
+              <span key={i} className="tft-chip">{t.name.replace(/^TFT\d+_/, '')} {t.num_units}</span>
+            ))}
+            <div style={{ flex: 1 }} />
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+              {me.augments.map((aug, i) => (
+                <span key={i} style={{ fontSize: 11, padding: '4px 10px', borderRadius: 4, border: '1px solid rgba(194,240,76,0.25)', color: 'var(--accent)', background: 'var(--accent-soft)' }}>
+                  {augments[aug] ?? aug.replace(/^TFT\d+_Augment_/, '').replace(/([a-z])([A-Z])/g, '$1 $2')}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {me.units.sort((a, b) => b.tier - a.tier || b.rarity - a.rarity).map((u, i) => (
+              <UnitIcon key={i} unit={u} version={version} size={56} />
+            ))}
+          </div>
+        </div>
       )}
 
-      {/* 매치 헤더 */}
-      <div className="glass" style={{ padding: '20px 24px', marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>
-          매치 상세
-        </h1>
-        <div style={{ display: 'flex', gap: '16px', fontSize: '13px', color: 'var(--text-muted)' }}>
-          <span>🕐 {gameDate}</span>
-          <span>⏱ {gameLen}</span>
-          <span>🎮 세트 {match.info.tft_set_number}</span>
-        </div>
+      {/* 다른 플레이어 */}
+      <div className="tft-h3" style={{ marginBottom: 12 }}>
+        {me ? `다른 플레이어 (${others.length})` : `전체 플레이어 (${participants.length})`}
       </div>
 
-      {/* 참가자 목록 */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {participants.map((p: TFTParticipant, pIdx: number) => {
-          const isWin = p.placement <= 4;
-          const placementColor = PLACEMENT_COLORS[p.placement] ?? 'var(--text-secondary)';
-          const activeTraits = (p.traits ?? [])
-            .filter((t) => t.num_units > 0)
-            .sort((a, b) => b.style - a.style)
-            .slice(0, 4);
-          const augments = p.augments ?? [];
-          const units = (p.units ?? []).sort((a, b) => b.tier - a.tier || b.rarity - a.rarity);
-
-          return (
-            <div
-              key={`${p.puuid}-${pIdx}`}
-              className="card"
-              style={{
-                padding: '16px',
-                borderLeft: `3px solid ${isWin ? 'var(--win)' : 'var(--loss)'}`,
-              }}
-            >
-              <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-
-                {/* 배치 */}
-                <div style={{ textAlign: 'center', minWidth: '48px' }}>
-                  <div style={{ fontSize: '28px', fontWeight: 800, color: placementColor, lineHeight: 1 }}>
-                    {p.placement}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Lv.{p.level}</div>
-                </div>
-
-                {/* 소환사명 + 특성 */}
-                <div style={{ flex: '1 1 180px' }}>
-                  <div style={{ fontWeight: 600, fontSize: '14px', marginBottom: '8px' }}>
-                    {p.riotIdGameName
-                      ? `${p.riotIdGameName}#${p.riotIdTagline}`
-                      : p.puuid.slice(0, 12) + '...'}
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '6px' }}>
-                    {activeTraits.map((t, i) => (
-                      <TraitBadge key={i} trait={t} version={version} size="sm" />
-                    ))}
-                  </div>
-                  {/* 오그먼트 */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                  {augments.map((aug, i) => (
-                      <span key={i} style={{
-                        fontSize: '10px', padding: '2px 6px',
-                        borderRadius: '3px',
-                        background: 'rgba(124,79,196,0.15)',
-                        border: '1px solid rgba(124,79,196,0.3)',
-                        color: 'var(--purple-light)',
-                      }}>
-                        {augNameMap.get(aug) ?? formatAugmentName(aug)}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 유닛 */}
-                <div className="match-detail-units" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', flex: '2 1 280px' }}>
-                  {units.map((unit, i) => (
-                    <UnitIcon key={i} unit={unit} version={version} size={46} />
-                  ))}
-                </div>
-
-                {/* 통계 */}
-                <div className="match-detail-stats" style={{
-                  display: 'flex', flexDirection: 'column', gap: '4px',
-                  textAlign: 'right', minWidth: '80px',
-                }}>
-                  <StatMini label="골드 남음" value={`${p.gold_left}g`} />
-                  <StatMini label="처치" value={`${p.players_eliminated}`} />
-                  <StatMini label="라운드" value={`${p.last_round}`} />
-                </div>
-
+      <div className="tft-card" style={{ padding: 0, overflow: 'hidden' }}>
+        {(me ? others : participants).map((pa, i, arr) => (
+          <div key={pa.puuid} style={{
+            display: 'grid',
+            gridTemplateColumns: '48px 200px 1fr 140px',
+            gap: 14,
+            alignItems: 'center',
+            padding: '14px 16px',
+            borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none',
+            transition: 'background 120ms',
+          }}
+            onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = 'var(--bg-hover)'; }}
+            onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = 'transparent'; }}
+          >
+            <span className="tft-place" data-p={pa.placement} style={{ fontSize: 24, textAlign: 'center' }}>{pa.placement}</span>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
+                {pa.riotIdGameName ?? '???'}
+                <span style={{ color: 'var(--text-3)', fontWeight: 400 }}>#{pa.riotIdTagline ?? ''}</span>
               </div>
+              <div className="tft-mono" style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2 }}>Lv.{pa.level}</div>
             </div>
-          );
-        })}
+            <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center' }}>
+              {pa.units.sort((a, b) => b.tier - a.tier || b.rarity - a.rarity).slice(0, 8).map((u, j) => (
+                <UnitIcon key={j} unit={u} version={version} size={30} />
+              ))}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+              {pa.augments.slice(0, 3).map((aug, j) => (
+                <span key={j} style={{ fontSize: 9, padding: '2px 5px', borderRadius: 3, background: 'rgba(124,79,196,0.10)', color: '#a97fe0', border: '1px solid rgba(124,79,196,0.2)' }}>
+                  {(augments[aug] ?? aug.replace(/^TFT\d+_Augment_/, '')).slice(0, 12)}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
-    </div>
-  );
-}
-
-function StatMini({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>{value}</div>
-      <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{label}</div>
     </div>
   );
 }

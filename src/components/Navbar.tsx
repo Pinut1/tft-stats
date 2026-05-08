@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import SearchBar from './SearchBar';
+import { usePathname, useRouter } from 'next/navigation';
+import { Search } from 'lucide-react';
+import { useState, KeyboardEvent } from 'react';
 
 const navLinks = [
   { href: '/', label: '홈' },
@@ -11,72 +12,55 @@ const navLinks = [
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [query, setQuery] = useState('');
+
+  const handleSearch = () => {
+    const q = query.trim();
+    if (!q) return;
+    const hashIdx = q.lastIndexOf('#');
+    const gameName = hashIdx > 0 ? q.slice(0, hashIdx) : q;
+    const tagLine = hashIdx > 0 ? q.slice(hashIdx + 1) : 'KR1';
+    router.push(`/profile/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`);
+    setQuery('');
+  };
+
+  const handleKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') handleSearch();
+  };
 
   return (
-    <nav style={{
-      position: 'sticky',
-      top: 0,
-      zIndex: 100,
-      backdropFilter: 'blur(16px)',
-      WebkitBackdropFilter: 'blur(16px)',
-      background: 'rgba(5,5,15,0.85)',
-      borderBottom: '1px solid var(--border)',
-    }}>
-      <div className="container" style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '24px',
-        height: '60px',
-      }}>
+    <nav className="tft-nav">
+      <div className="container" style={{ display: 'flex', alignItems: 'center', gap: 0, height: '100%' }}>
         {/* 로고 */}
-        <Link href="/" style={{ textDecoration: 'none', flexShrink: 0 }}>
-          <span style={{
-            fontFamily: "'Cinzel', serif",
-            fontWeight: 700,
-            fontSize: '18px',
-            background: 'linear-gradient(135deg, #f4c874 0%, #C89B3C 60%)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            backgroundClip: 'text',
-            letterSpacing: '1px',
-          }}>
-            TFT<span style={{
-              WebkitTextFillColor: 'var(--text-secondary)',
-              fontWeight: 400,
-              fontSize: '14px',
-              marginLeft: '4px',
-            }}>Stats</span>
-          </span>
+        <Link href="/" className="tft-logo" style={{ flexShrink: 0, marginRight: 16 }}>
+          <span className="tft-logo-dot" />TFT<span style={{ color: 'var(--text-3)', fontWeight: 500, marginLeft: 4 }}>Stats</span>
         </Link>
 
-        {/* 네비게이션 링크 */}
-        <div style={{ display: 'flex', gap: '4px' }}>
-          {navLinks.map(({ href, label }) => {
-            const isActive = pathname === href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '13px',
-                  fontWeight: isActive ? 600 : 400,
-                  color: isActive ? 'var(--gold-light)' : 'var(--text-secondary)',
-                  textDecoration: 'none',
-                  background: isActive ? 'rgba(200,155,60,0.1)' : 'transparent',
-                  transition: 'all 0.2s',
-                }}
-              >
-                {label}
-              </Link>
-            );
-          })}
+        {/* 네비 링크 */}
+        <div style={{ display: 'flex', gap: 2 }}>
+          {navLinks.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              className={'tft-nav-link' + (pathname === href ? ' is-active' : '')}
+            >
+              {label}
+            </Link>
+          ))}
         </div>
 
-        {/* 검색 (소형) */}
-        <div className="navbar-search" style={{ marginLeft: 'auto', width: '300px' }}>
-          <SearchBar compact />
+        {/* 검색 */}
+        <div className="hide-mobile" style={{ marginLeft: 'auto', width: 280, position: 'relative' }}>
+          <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-3)', pointerEvents: 'none' }} />
+          <input
+            className="tft-input"
+            placeholder="소환사 검색"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKey}
+            style={{ paddingLeft: 30, height: 32, fontSize: 12, borderRadius: 6 }}
+          />
         </div>
       </div>
     </nav>

@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import UnitIcon from './UnitIcon';
-import TraitBadge from './TraitBadge';
 import { formatTimeAgo, formatGameLength } from '@/lib/utils';
 import { formatAugmentName } from '@/lib/ddragon';
 import type { MatchSummary } from '@/types/tft';
@@ -25,116 +24,67 @@ const QUEUE_LABELS: Record<number, string> = {
 export default function MatchCard({ summary, version, gameName, tagLine, augmentNameMap }: MatchCardProps) {
   const { placement, level, traits = [], units = [], augments = [], gameLength, gameDatetime, queueId, matchId } = summary;
   const isWin = placement <= 4;
-  const placementColor =
-    placement === 1 ? '#FFD700' :
-    placement === 2 ? '#C0C0C0' :
-    placement === 3 ? '#CD7F32' :
-    placement <= 4 ? '#7dd87d' : 'var(--text-secondary)';
-
   const queueLabel = QUEUE_LABELS[queueId] ?? '게임';
+  const queueColor = placement === 1 ? 'var(--place-1)' : isWin ? 'var(--success)' : 'var(--danger)';
 
   return (
     <Link
       href={`/match/${matchId}?gameName=${encodeURIComponent(gameName)}&tagLine=${encodeURIComponent(tagLine)}`}
       style={{ textDecoration: 'none', display: 'block' }}
     >
-      <div className="card" style={{
+      <div className="tft-card" style={{
         padding: '14px 16px',
-        borderLeft: `3px solid ${isWin ? 'var(--win)' : 'var(--loss)'}`,
+        display: 'grid',
+        gridTemplateColumns: '56px 1fr auto 110px',
+        gap: 16,
+        alignItems: 'center',
         cursor: 'pointer',
-        transition: 'all 0.2s',
       }}>
-        <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
 
-          {/* 배치 */}
-          <div style={{ textAlign: 'center', minWidth: '52px' }}>
-            <div style={{
-              fontSize: '26px',
-              fontWeight: 800,
-              color: placementColor,
-              lineHeight: 1,
-            }}>
-              {placement}
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>위</span>
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-              Lv.{level}
-            </div>
-          </div>
+        {/* 배치 + 레벨 */}
+        <div style={{ textAlign: 'center' }}>
+          <span className="tft-place" data-p={placement} style={{ fontSize: 28, lineHeight: 1 }}>
+            {placement}<span style={{ fontSize: 11, color: 'var(--text-3)' }}>위</span>
+          </span>
+          <div className="tft-mono" style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 4 }}>Lv.{level}</div>
+        </div>
 
-          {/* 특성 + 오그먼트 */}
-          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-            {/* 특성 */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '6px' }}>
-              {traits.map((t, i) => (
-                <TraitBadge key={i} trait={t} version={version} size="sm" />
-              ))}
-            </div>
-            {/* 오그먼트 */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-              {augments.map((aug, i) => (
-                <span
-                  key={i}
-                  style={{
-                    fontSize: '10px',
-                    padding: '2px 6px',
-                    borderRadius: '3px',
-                    background: 'rgba(124,79,196,0.15)',
-                    border: '1px solid rgba(124,79,196,0.3)',
-                    color: 'var(--purple-light)',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {augmentNameMap?.[aug] ?? formatAugmentName(aug)}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* 유닛 */}
-          <div className="match-card-units" style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '4px',
-            flex: '2 1 300px',
-            justifyContent: 'flex-start',
-          }}>
-            {units.slice(0, 8).map((unit, i) => (
-              <UnitIcon key={i} unit={unit} version={version} size={44} />
+        {/* 특성 + 오그먼트 */}
+        <div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
+            {traits.map((t, i) => (
+              <span key={i} className="tft-chip" style={i === 0 ? { color: 'var(--accent-text)', borderColor: 'var(--accent-soft)' } : {}}>
+                {t.name.replace(/^TFT\d+_/, '')} {t.num_units}
+              </span>
             ))}
           </div>
-
-          {/* 시간 정보 */}
-          <div style={{ textAlign: 'right', minWidth: '80px' }}>
-            <div style={{
-              fontSize: '11px',
-              color: isWin ? 'var(--win)' : 'var(--loss)',
-              fontWeight: 600,
-              marginBottom: '4px',
-            }}>
-              {queueLabel}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              {formatGameLength(gameLength)}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-              {formatTimeAgo(gameDatetime)}
-            </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            {augments.map((aug, i) => (
+              <span key={i} style={{
+                fontSize: 10, padding: '2px 6px', borderRadius: 3,
+                background: 'rgba(124,79,196,0.10)', border: '1px solid rgba(124,79,196,0.25)', color: '#a97fe0',
+              }}>
+                {augmentNameMap?.[aug] ?? formatAugmentName(aug)}
+              </span>
+            ))}
           </div>
-
         </div>
+
+        {/* 유닛 */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', maxWidth: 380 }}>
+          {units.slice(0, 8).map((unit, i) => (
+            <UnitIcon key={i} unit={unit} version={version} size={36} />
+          ))}
+        </div>
+
+        {/* 큐 + 시간 */}
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontSize: 11, fontWeight: 600, color: queueColor, marginBottom: 2 }}>{queueLabel}</div>
+          <div className="tft-mono" style={{ fontSize: 11, color: 'var(--text-3)' }}>{formatGameLength(gameLength)}</div>
+          <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>{formatTimeAgo(gameDatetime)}</div>
+        </div>
+
       </div>
     </Link>
-  );
-}
-
-// 스켈레톤 로딩
-export function MatchCardSkeleton() {
-  return (
-    <div style={{
-      height: '90px',
-      borderRadius: 'var(--radius-md)',
-      borderLeft: '3px solid var(--border)',
-    }} className="skeleton" />
   );
 }

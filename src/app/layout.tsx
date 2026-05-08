@@ -25,23 +25,22 @@ export default function RootLayout({
     <html lang="ko" suppressHydrationWarning>
       <body>
         <Navbar />
-        <main style={{ position: 'relative', zIndex: 1 }}>
-          {children}
-        </main>
-        <footer className="site-footer" style={{
+        <main>{children}</main>
+        <footer style={{
           textAlign: 'center',
           padding: '32px 20px',
-          color: 'var(--text-muted)',
+          color: 'var(--text-3)',
           fontSize: '12px',
           borderTop: '1px solid var(--border)',
           marginTop: '80px',
-          position: 'relative',
-          zIndex: 1,
+          fontFamily: 'var(--font-mono)',
+          letterSpacing: '0.04em',
         }}>
           <p>TFT Stats KR은 Riot Games와 공식 제휴 관계가 아닙니다.</p>
           <p style={{ marginTop: '4px' }}>
-            데이터는 <a href="https://developer.riotgames.com/" target="_blank" rel="noreferrer"
-              style={{ color: 'var(--gold)', textDecoration: 'none' }}>Riot Games API</a>를 통해 제공됩니다.
+            데이터는{' '}
+            <a href="https://developer.riotgames.com/" target="_blank" rel="noreferrer"
+              className="tft-link">Riot Games API</a>를 통해 제공됩니다.
           </p>
         </footer>
       </body>

@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import RankBadge, { UnrankedBadge } from '@/components/RankBadge';
+import { RefreshCw } from 'lucide-react';
 import MatchCard from '@/components/MatchCard';
 import { getFullProfile, getMatchById } from '@/lib/riot-api';
 import { getProfileIconUrl, getAugmentNameMap } from '@/lib/ddragon';
-import { extractMatchSummary } from '@/lib/utils';
+import { extractMatchSummary, getWinRate } from '@/lib/utils';
 
 interface ProfilePageProps {
   params: Promise<{ gameName: string; tagLine: string }>;
@@ -34,18 +34,11 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     if (msg === 'NOT_FOUND') notFound();
     if (msg === 'RATE_LIMIT') {
       return (
-        <div className="container" style={{ paddingTop: '80px', textAlign: 'center' }}>
-          <div style={{ fontSize: '40px', marginBottom: '16px' }}>⏳</div>
-          <h2 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '8px' }}>
-            API 요청 한도 초과
-          </h2>
-          <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>
-            잠시 후 다시 시도해주세요. (Riot 개발 키 분당 제한)
-          </p>
-          <a href={`/profile/${gameName}/${tagLine}`} style={{
-            padding: '10px 24px', background: 'var(--gold)', color: '#05050f',
-            borderRadius: '8px', fontWeight: 700, textDecoration: 'none',
-          }}>
+        <div className="container" style={{ paddingTop: 80, textAlign: 'center' }}>
+          <div style={{ fontSize: 36, marginBottom: 16 }}>⏳</div>
+          <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>API 요청 한도 초과</h2>
+          <p style={{ color: 'var(--text-2)', marginBottom: 24 }}>잠시 후 다시 시도해주세요.</p>
+          <a href={`/profile/${gameName}/${tagLine}`} className="tft-btn tft-btn-primary" style={{ textDecoration: 'none' }}>
             새로고침
           </a>
         </div>
@@ -82,120 +75,82 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
   const avgPlacement = summaries.length
     ? (summaries.reduce((acc, s) => acc + s.placement, 0) / summaries.length).toFixed(2)
     : '-';
+  const avgLevel = summaries.length
+    ? (summaries.reduce((acc, s) => acc + s.level, 0) / summaries.length).toFixed(1)
+    : '-';
 
-  // 배치 그래프용 데이터 (최신 → 오래된 순으로 뒤집기)
   const placements = summaries.map((s) => s.placement).reverse();
 
   return (
-    <div className="container" style={{ paddingTop: '40px', paddingBottom: '60px' }}>
-
-      {/* 프로필 헤더 */}
-      <div className="profile-header" style={{
-        display: 'flex',
-        gap: '24px',
-        alignItems: 'flex-start',
-        marginBottom: '32px',
-        flexWrap: 'wrap',
-      }}>
-        {/* 프로필 아이콘 */}
-        <div style={{ position: 'relative', flexShrink: 0 }}>
-          <div style={{
-            width: 88, height: 88,
-            borderRadius: '50%',
-            overflow: 'hidden',
-            border: '2px solid var(--gold)',
-            boxShadow: '0 0 20px rgba(200,155,60,0.3)',
-          }}>
+    <div>
+      {/* 프로필 헤더 strip */}
+      <div style={{ borderBottom: '1px solid var(--border)', padding: '40px 0 0' }}>
+        <div className="container">
+          <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: 24, alignItems: 'center', marginBottom: 32 }}>
             <Image
               src={profileIconUrl}
               alt="프로필 아이콘"
               width={88} height={88}
-              style={{ objectFit: 'cover' }}
+              style={{ borderRadius: 8, border: '1px solid var(--border-strong)' }}
               unoptimized
             />
+            <div>
+              <div className="tft-mono" style={{ fontSize: 11, color: 'var(--text-3)', letterSpacing: '0.08em', marginBottom: 6 }}>
+                SUMMONER · KR · LV.{summoner?.summonerLevel ?? '?'}
+              </div>
+              <h1 style={{ fontSize: 42, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1, marginBottom: 10 }}>
+                {account.gameName}
+                <span style={{ color: 'var(--text-3)', fontWeight: 500, marginLeft: 10, fontSize: 22 }}>#{account.tagLine}</span>
+              </h1>
+              {league ? <RankInline league={league} /> : <span style={{ color: 'var(--text-3)', fontSize: 13 }}>Unranked</span>}
+            </div>
+            <a href={`/profile/${gameName}/${tagLine}`} className="tft-btn" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <RefreshCw size={14} /> 새로고침
+            </a>
           </div>
-          <div style={{
-            position: 'absolute', bottom: -6, left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'var(--bg-secondary)',
-            border: '1px solid var(--border)',
-            borderRadius: '9999px',
-            padding: '1px 10px',
-            fontSize: '11px',
-            color: 'var(--text-muted)',
-            whiteSpace: 'nowrap',
-          }}>
-            Lv.{summoner?.summonerLevel ?? '?'}
-          </div>
-        </div>
 
-        {/* 소환사 이름 + 랭크 */}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={{
-            fontSize: '28px',
-            fontWeight: 800,
-            marginBottom: '4px',
-            letterSpacing: '-0.5px',
-          }}>
-            {account.gameName}
-            <span style={{ color: 'var(--text-muted)', fontWeight: 400, fontSize: '18px' }}>
-              #{account.tagLine}
-            </span>
-          </h1>
-
-          <div style={{ marginTop: '16px', maxWidth: '360px' }}>
-            {league ? (
-              <RankBadge
-                tier={league.tier}
-                rank={league.rank}
-                lp={league.leaguePoints}
-                wins={league.wins}
-                losses={league.losses}
-              />
-            ) : (
-              <UnrankedBadge />
-            )}
-          </div>
-        </div>
-
-        {/* 최근 20게임 통계 */}
-        <div className="glass profile-stats-box" style={{ padding: '16px 24px' }}>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '12px', fontWeight: 600 }}>
-            최근 {summaries.length}게임
-          </div>
-          <div className="profile-stats-inner" style={{ display: 'flex', gap: '24px' }}>
-            <Stat label="평균 배치" value={avgPlacement} />
-            <Stat label="TOP 4" value={`${top4}회`} color="var(--win)" />
-            <Stat label="1위" value={`${wins}회`} color="#FFD700" />
+          {/* KPI 스트립 */}
+          <div className="profile-kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            {[
+              { label: '평균 배치', value: avgPlacement, sub: `최근 ${summaries.length}게임`, color: undefined },
+              { label: 'TOP 4', value: `${top4}/${summaries.length}`, sub: `${summaries.length ? Math.round(top4 / summaries.length * 100) : 0}%`, color: 'var(--success)' },
+              { label: '1위', value: `${wins}/${summaries.length}`, sub: `${summaries.length ? Math.round(wins / summaries.length * 100) : 0}%`, color: 'var(--place-1)' },
+              { label: '평균 레벨', value: avgLevel, sub: '', color: undefined },
+            ].map((k, i) => (
+              <div key={i} style={{
+                padding: '24px 0',
+                borderRight: i < 3 ? '1px solid var(--border)' : 'none',
+                paddingLeft: i > 0 ? 24 : 0,
+              }}>
+                <div className="tft-h3" style={{ marginBottom: 8 }}>{k.label}</div>
+                <div className="tft-mono tft-tabular" style={{ fontSize: 32, fontWeight: 700, lineHeight: 1, color: k.color ?? 'var(--text)', marginBottom: 6 }}>{k.value}</div>
+                {k.sub && <div className="tft-mono" style={{ fontSize: 11, color: 'var(--text-3)' }}>{k.sub}</div>}
+              </div>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* 배치 추이 그래프 */}
-      {placements.length > 1 && (
-        <section style={{ marginBottom: '32px' }}>
-          <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '12px' }}>
-            배치 추이
-          </h2>
-          <PlacementChart placements={placements} />
-        </section>
-      )}
+      <div className="container" style={{ paddingTop: 32, paddingBottom: 60 }}>
+        {/* 배치 추이 */}
+        {placements.length > 1 && (
+          <div className="tft-card" style={{ padding: '20px 24px', marginBottom: 32, background: 'var(--bg-elev-2)' }}>
+            <div className="tft-h3" style={{ marginBottom: 12 }}>PLACEMENT · LAST {placements.length}</div>
+            <PlacementChart placements={placements} />
+          </div>
+        )}
 
-      {/* 전적 목록 */}
-      <section>
-        <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '12px' }}>
-          최근 게임
-        </h2>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {/* 전적 목록 */}
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid var(--border)' }}>
+          <div>
+            <h2 style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.02em' }}>최근 게임</h2>
+            <span className="tft-mono" style={{ fontSize: 11, color: 'var(--text-3)', display: 'block', marginTop: 2 }}>{summaries.length} matches</span>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {summaries.length === 0 ? (
-            <div style={{
-              padding: '40px',
-              textAlign: 'center',
-              color: 'var(--text-muted)',
-              background: 'var(--bg-card)',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border)',
-            }}>
+            <div style={{ padding: 40, textAlign: 'center', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text-3)' }}>
               최근 전적이 없습니다.
             </div>
           ) : (
@@ -211,124 +166,62 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
             ))
           )}
         </div>
-      </section>
+      </div>
     </div>
   );
 }
 
-// ──────────────────────────────
-//  배치 추이 SVG 그래프
-// ──────────────────────────────
+function RankInline({ league }: { league: any }) {
+  const tierColors: Record<string, string> = {
+    CHALLENGER: '#f0b73b', GRANDMASTER: '#cd4444', MASTER: '#9d48e0',
+    DIAMOND: '#57a8e0', EMERALD: '#3ea97a', PLATINUM: '#4fbfbf',
+    GOLD: '#c89b3c', SILVER: '#8c9cb0', BRONZE: '#8c5a28', IRON: '#6c706a',
+  };
+  const color = tierColors[league.tier] ?? 'var(--text-2)';
+  const winRate = getWinRate(league.wins, league.losses);
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-2)', flexWrap: 'wrap' }}>
+      <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block' }} />
+      <span style={{ color, fontWeight: 600 }}>{league.tier} {league.rank}</span>
+      <span className="tft-mono tft-tabular">· {league.leaguePoints} LP</span>
+      <span className="tft-mono tft-tabular">· {league.wins}W {league.losses}L ({winRate}%)</span>
+    </div>
+  );
+}
 
 function PlacementChart({ placements }: { placements: number[] }) {
-  const W = 600;
-  const H = 120;
-  const PAD = { top: 16, bottom: 28, left: 28, right: 16 };
+  const W = 600, H = 120;
+  const PAD = { top: 14, bottom: 24, left: 24, right: 14 };
   const chartW = W - PAD.left - PAD.right;
   const chartH = H - PAD.top - PAD.bottom;
-
   const n = placements.length;
   const xStep = n > 1 ? chartW / (n - 1) : 0;
-
-  // Y축: 1위(위) ~ 8위(아래) 반전
   const yPos = (pl: number) => PAD.top + ((pl - 1) / 7) * chartH;
   const xPos = (i: number) => PAD.left + i * xStep;
-
   const polyline = placements.map((pl, i) => `${xPos(i)},${yPos(pl)}`).join(' ');
-
-  const getColor = (pl: number) =>
-    pl === 1 ? '#FFD700' : pl <= 4 ? '#7dd87d' : '#e57373';
-
-  const avgPl = placements.reduce((a, b) => a + b, 0) / placements.length;
+  const avgPl = (placements.reduce((a, b) => a + b, 0) / placements.length).toFixed(2);
 
   return (
-    <div className="glass" style={{ borderRadius: 'var(--radius-md)', padding: '16px', overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-          오래된 순 →
-        </span>
-        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-          평균 {avgPl.toFixed(2)}위
-        </span>
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
+        <span style={{ fontSize: 11, color: 'var(--text-3)' }}>← 오래된 순</span>
+        <span className="tft-mono" style={{ fontSize: 11, color: 'var(--text-2)' }}>평균 {avgPl}위</span>
       </div>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        style={{ width: '100%', height: 'auto', display: 'block' }}
-        preserveAspectRatio="none"
-      >
-        {/* Y축 격자선 (1,4,8위) */}
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }} preserveAspectRatio="none">
+        <rect x={PAD.left} y={PAD.top} width={chartW} height={((4 - 1) / 7) * chartH} fill="rgba(88,192,140,0.05)" />
         {[1, 4, 8].map((pl) => (
           <g key={pl}>
-            <line
-              x1={PAD.left} y1={yPos(pl)}
-              x2={W - PAD.right} y2={yPos(pl)}
-              stroke="rgba(255,255,255,0.06)"
-              strokeWidth="1"
-            />
-            <text
-              x={PAD.left - 6} y={yPos(pl)}
-              textAnchor="end"
-              dominantBaseline="middle"
-              fontSize="10"
-              fill="rgba(255,255,255,0.3)"
-            >
-              {pl}
-            </text>
+            <line x1={PAD.left} y1={yPos(pl)} x2={W - PAD.right} y2={yPos(pl)} stroke="var(--border)" strokeDasharray={pl === 4 ? '2 3' : ''} />
+            <text x={PAD.left - 4} y={yPos(pl)} fontSize="9" fill="var(--text-3)" textAnchor="end" dominantBaseline="middle" fontFamily="JetBrains Mono, monospace">{pl}</text>
           </g>
         ))}
-
-        {/* TOP4 영역 하이라이트 */}
-        <rect
-          x={PAD.left} y={PAD.top}
-          width={chartW} height={((4 - 1) / 7) * chartH}
-          fill="rgba(125,216,125,0.04)"
-        />
-
-        {/* 꺾은선 */}
-        <polyline
-          points={polyline}
-          fill="none"
-          stroke="rgba(200,155,60,0.6)"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-
-        {/* 데이터 포인트 */}
+        <polyline points={polyline} fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
         {placements.map((pl, i) => (
-          <circle
-            key={i}
-            cx={xPos(i)} cy={yPos(pl)}
-            r={placements.length > 15 ? 3 : 4}
-            fill={getColor(pl)}
-            stroke="var(--bg-primary)"
-            strokeWidth="1.5"
-          />
+          <circle key={i} cx={xPos(i)} cy={yPos(pl)} r={placements.length > 15 ? 3 : 4}
+            fill={pl === 1 ? 'var(--place-1)' : pl <= 4 ? 'var(--success)' : 'var(--danger)'}
+            stroke="var(--bg-elev-2)" strokeWidth="1.5" />
         ))}
       </svg>
-
-      {/* 범례 */}
-      <div style={{ display: 'flex', gap: '16px', marginTop: '8px', justifyContent: 'center' }}>
-        {[{ color: '#FFD700', label: '1위' }, { color: '#7dd87d', label: 'TOP4' }, { color: '#e57373', label: '5~8위' }].map(({ color, label }) => (
-          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block' }} />
-            {label}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Stat({ label, value, color }: { label: string; value: string | number; color?: string }) {
-  return (
-    <div style={{ textAlign: 'center' }}>
-      <div style={{ fontSize: '20px', fontWeight: 700, color: color ?? 'var(--text-primary)' }}>
-        {value}
-      </div>
-      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-        {label}
-      </div>
     </div>
   );
 }
